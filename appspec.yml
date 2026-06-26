@@ -1,0 +1,24 @@
+# AWS CodeDeploy application specification (EC2/On-Premises).
+#
+# CodeDeploy copies the build artifact to /opt/fincorp on the instance, then runs
+# the lifecycle hooks below. The hooks pull the immutable images and (re)start
+# the docker-compose stack.
+
+version: 0.0
+os: linux
+
+files:
+  - source: /
+    destination: /opt/fincorp
+
+file_exists_behavior: OVERWRITE
+
+hooks:
+  ApplicationStop:
+    - location: deploy/scripts/stop.sh
+      timeout: 120
+      runas: root
+  AfterInstall:
+    - location: deploy/scripts/deploy.sh
+      timeout: 600
+      runas: root

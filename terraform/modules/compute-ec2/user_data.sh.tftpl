@@ -1,0 +1,28 @@
+#!/bin/bash
+# Prepares the instance to RECEIVE CodeDeploy deployments:
+#   - Docker + the compose v2 plugin (to run docker-compose.yml)
+#   - the CodeDeploy agent (pulls revisions + runs appspec hooks)
+# It does NOT pull the app image itself — the first GitHub push deploys it.
+# (Terraform fills in template vars; bash variables are escaped double-dollar.)
+set -euxo pipefail
+exec > /var/log/fincorp-userdata.log 2>&1
+
+dnf update -y
+dnf install -y docker ruby wget
+systemctl enable --now docker
+
+# docker compose v2 plugin
+COMPOSE_VERSION=v2.29.7
+mkdir -p /usr/libexec/docker/cli-plugins
+curl -sSL "https://github.com/docker/compose/releases/download/$${COMPOSE_VERSION}/docker-compose-linux-x86_64" \
+  -o /usr/libexec/docker/cli-plugins/docker-compose
+chmod +x /usr/libexec/docker/cli-plugins/docker-compose
+
+# CodeDeploy agent (region-specific bucket)
+cd /tmp
+wget -q "https://aws-codedeploy-${region}.s3.${region}.amazonaws.com/latest/install"
+chmod +x ./install
+./install auto
+systemctl enable --now codedeploy-agent
+
+echo "Instance ready for CodeDeploy."

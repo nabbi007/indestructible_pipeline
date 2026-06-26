@@ -1,0 +1,22 @@
+# Terraform (recursive — covers terraform/ and terraform/bootstrap/)
+**/.terraform/
+**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+terraform/terraform.tfvars
+crash.log
+
+# Build artifacts
+source.zip
+imagedefinitions.json
+
+# DR drill scratch
+.dr-disaster-started-at
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/

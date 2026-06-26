@@ -1,0 +1,62 @@
+version: 0.2
+
+# CodeBuild: build + Trivy-scan + push BOTH images (api, web) as immutable
+# SHA-tagged artifacts, then hand a deploy bundle (appspec + compose + scripts +
+# images.env) to CodeDeploy.
+#
+# Injected by CodeBuild (Terraform): AWS_ACCOUNT_ID, AWS_DEFAULT_REGION,
+# ECR_REPO_URI (api), ECR_WEB_REPO_URI (web), CODEARTIFACT_DOMAIN,
+# CODEARTIFACT_DOMAIN_OWNER, CODEARTIFACT_REPO.
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+    commands:
+      - echo "Installing Trivy ..."
+      - TRIVY_VERSION=0.58.1
+      - curl -sfL "https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh" | sh -s -- -b /usr/local/bin v${TRIVY_VERSION}
+
+  pre_build:
+    commands:
+      - echo "=== pip auth to CodeArtifact ==="
+      - |
+        CODEARTIFACT_AUTH_TOKEN=$(aws codeartifact get-authorization-token \
+          --domain "$CODEARTIFACT_DOMAIN" --domain-owner "$CODEARTIFACT_DOMAIN_OWNER" \
+          --query authorizationToken --output text)
+      - |
+        PIP_INDEX_URL="https://aws:${CODEARTIFACT_AUTH_TOKEN}@${CODEARTIFACT_DOMAIN}-${CODEARTIFACT_DOMAIN_OWNER}.d.codeartifact.${AWS_DEFAULT_REGION}.amazonaws.com/pypi/${CODEARTIFACT_REPO}/simple/"
+      - echo "=== Docker auth to ECR ==="
+      - aws ecr get-login-password --region "$AWS_DEFAULT_REGION" | docker login --username AWS --password-stdin "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com"
+      - IMAGE_TAG="${CODEBUILD_RESOLVED_SOURCE_VERSION:-manual-$(date +%Y%m%d%H%M%S)}"
+      - IMAGE_TAG="${IMAGE_TAG:0:12}"
+      - echo "Immutable tag = ${IMAGE_TAG}"
+
+  build:
+    commands:
+      - echo "=== Test + build API image ==="
+      - python -m pip install --index-url "$PIP_INDEX_URL" -r app/requirements-dev.txt
+      - python -m pytest -q
+      - docker build --build-arg PIP_INDEX_URL="$PIP_INDEX_URL" --build-arg BUILD_VERSION="$IMAGE_TAG" -t "${ECR_REPO_URI}:${IMAGE_TAG}" ./app
+      - echo "=== Build WEB (dashboard) image ==="
+      - docker build -t "${ECR_WEB_REPO_URI}:${IMAGE_TAG}" ./frontend
+
+  post_build:
+    commands:
+      - echo "=== SECURITY GATE: Trivy scan (fails on HIGH/CRITICAL) ==="
+      - trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress "${ECR_REPO_URI}:${IMAGE_TAG}"
+      - trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress "${ECR_WEB_REPO_URI}:${IMAGE_TAG}"
+      - echo "=== Scans passed. Pushing IMMUTABLE images ==="
+      - docker push "${ECR_REPO_URI}:${IMAGE_TAG}"
+      - docker push "${ECR_WEB_REPO_URI}:${IMAGE_TAG}"
+      - echo "=== Emit deploy bundle metadata ==="
+      - mkdir -p deploy
+      - printf 'API_IMAGE=%s\nWEB_IMAGE=%s\n' "${ECR_REPO_URI}:${IMAGE_TAG}" "${ECR_WEB_REPO_URI}:${IMAGE_TAG}" > deploy/images.env
+      - cat deploy/images.env
+
+# Everything CodeDeploy needs becomes the output artifact.
+artifacts:
+  files:
+    - appspec.yml
+    - docker-compose.yml
+    - deploy/**/*

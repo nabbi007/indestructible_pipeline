@@ -1,0 +1,20 @@
+# Copy to terraform.tfvars and tweak. Most have sane defaults; github_repository
+# is REQUIRED (no default).
+
+project        = "fincorp"
+primary_region = "eu-west-1"
+dr_region      = "eu-central-1"
+
+# CI/CD source — the repo a push to `github_branch` builds & deploys.
+# After apply, authorize the connection once in the AWS console.
+github_repository = "nabbi007/indestructible_pipeline"
+github_branch     = "main"
+
+db_instance_class    = "db.t3.micro"
+db_allocated_storage = 20
+db_engine_version    = "16.4"
+
+# Daily at 05:00 UTC. For a live demo you won't wait for this — you trigger an
+# on-demand backup with scripts/dr-backup-now.sh.
+backup_schedule_cron  = "cron(0 5 * * ? *)"
+backup_retention_days = 7

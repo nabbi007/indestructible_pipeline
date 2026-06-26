@@ -1,0 +1,31 @@
+# The stack that runs on the EC2 instance.
+#
+# Image URIs and runtime config come from a .env file that the CodeDeploy hook
+# (deploy/scripts/deploy.sh) writes on each deploy — built from the immutable
+# SHA-tagged images and config pulled from SSM Parameter Store.
+#
+#   web (nginx) :80  -> serves the dashboard, proxies /api -> api:8000
+#   api (FastAPI)    -> talks to RDS
+
+services:
+  api:
+    image: ${API_IMAGE}
+    restart: always
+    environment:
+      BUILD_VERSION: ${BUILD_VERSION:-unknown}
+      DEPLOY_REGION: ${DEPLOY_REGION:-eu-west-1}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    expose:
+      - "8000"
+
+  web:
+    image: ${WEB_IMAGE}
+    restart: always
+    depends_on:
+      - api
+    ports:
+      - "80:80"
