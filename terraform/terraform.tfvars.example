@@ -12,7 +12,7 @@ github_branch     = "main"
 
 db_instance_class    = "db.t3.micro"
 db_allocated_storage = 20
-db_engine_version    = "16.4"
+db_engine_version    = "16.10"
 
 # Daily at 05:00 UTC. For a live demo you won't wait for this — you trigger an
 # on-demand backup with scripts/dr-backup-now.sh.

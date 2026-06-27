@@ -43,7 +43,7 @@ phases:
 
   post_build:
     commands:
-      - echo "=== SECURITY GATE: Trivy scan (fails on HIGH/CRITICAL) ==="
+      - echo "=== SECURITY GATE - Trivy scan (fails on HIGH/CRITICAL) ==="
       - trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress "${ECR_REPO_URI}:${IMAGE_TAG}"
       - trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress "${ECR_WEB_REPO_URI}:${IMAGE_TAG}"
       - echo "=== Scans passed. Pushing IMMUTABLE images ==="

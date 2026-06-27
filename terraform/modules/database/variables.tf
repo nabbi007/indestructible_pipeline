@@ -25,7 +25,7 @@ variable "db_allocated_storage" {
 
 variable "db_engine_version" {
   type    = string
-  default = "16.4"
+  default = "16.10"
 }
 
 variable "kms_key_arn" {
