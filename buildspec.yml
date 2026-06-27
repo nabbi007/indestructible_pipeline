@@ -1,21 +1,14 @@
 version: 0.2
-
-# CodeBuild: build + Trivy-scan + push BOTH images (api, web) as immutable
-# SHA-tagged artifacts, then hand a deploy bundle (appspec + compose + scripts +
-# images.env) to CodeDeploy.
-#
-# Injected by CodeBuild (Terraform): AWS_ACCOUNT_ID, AWS_DEFAULT_REGION,
-# ECR_REPO_URI (api), ECR_WEB_REPO_URI (web), CODEARTIFACT_DOMAIN,
-# CODEARTIFACT_DOMAIN_OWNER, CODEARTIFACT_REPO.
-
 phases:
   install:
     runtime-versions:
       python: 3.12
     commands:
-      - echo "Installing Trivy ..."
-      - TRIVY_VERSION=0.58.1
-      - curl -sfL "https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh" | sh -s -- -b /usr/local/bin v${TRIVY_VERSION}
+      - echo "Installing Trivy (direct binary download) ..."
+      - TRIVY_VERSION=0.71.2
+      - curl -sfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" -o /tmp/trivy.tar.gz
+      - tar -xzf /tmp/trivy.tar.gz -C /usr/local/bin trivy
+      - trivy --version
 
   pre_build:
     commands:
